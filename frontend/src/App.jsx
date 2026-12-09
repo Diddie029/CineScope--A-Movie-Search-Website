@@ -21,6 +21,7 @@ export default function App() {
   const [error, setError] = useState("");
 
   const [searchMode, setSearchMode] = useState(false);
+  const [favoritesMode, setFavoritesMode] = useState(false);
   const [favorites, setFavorites] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("cinescope-favorites") || "[]");
@@ -44,7 +45,9 @@ export default function App() {
     setLoading(true);
     setError("");
     setSearchMode(false);
+    setFavoritesMode(false);
     setSelectedGenre(null);
+    setQuery("");
 
     try {
       const [trendData, popularData, ratedData, genreData] =
@@ -75,6 +78,7 @@ export default function App() {
     setLoading(true);
     setError("");
     setSearchMode(true);
+    setFavoritesMode(false);
     setSelectedGenre(null);
 
     try {
@@ -92,6 +96,7 @@ export default function App() {
     setLoading(true);
     setError("");
     setSearchMode(true);
+    setFavoritesMode(false);
     setSelectedGenre(genreId);
 
     try {
@@ -125,9 +130,23 @@ export default function App() {
 
   function showFavorites() {
     setSearchMode(true);
+    setFavoritesMode(true);
     setSelectedGenre(null);
-    setMovies(favorites);
     setQuery("");
+    setError("");
+  }
+
+  async function navigateToSection(sectionId) {
+    if (searchMode) {
+      await loadHome();
+    }
+
+    window.setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    }, 0);
   }
 
   useEffect(() => {
@@ -146,6 +165,8 @@ export default function App() {
             key={movie.id}
             movie={movie}
             onClick={() => openMovie(movie)}
+            isFavorite={favorites.some((item) => item.id === movie.id)}
+            onFavorite={() => toggleFavorite(movie)}
           />
         ))}
       </div>
@@ -171,6 +192,7 @@ export default function App() {
         query={query}
         setQuery={setQuery}
         onSearch={searchMovies}
+        onNavigate={navigateToSection}
       />
 
       <main>
@@ -199,6 +221,7 @@ export default function App() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Search for a movie..."
+                  aria-label="Search movies"
                 />
 
                 <button type="submit">Search</button>
@@ -235,7 +258,9 @@ export default function App() {
                 <h2>
                   {selectedGenre
                     ? genres.find((g) => g.id === selectedGenre)?.name
-                    : query || "Your Favorites"}
+                    : favoritesMode
+                      ? "Your Favorites"
+                      : query || "Search Results"}
                 </h2>
               </div>
 
@@ -256,13 +281,19 @@ export default function App() {
               <button onClick={loadHome}>Try again</button>
             </div>
           ) : searchMode ? (
-            movies.length > 0 ? (
-              renderMovies(movies)
+            (favoritesMode ? favorites : movies).length > 0 ? (
+              renderMovies(favoritesMode ? favorites : movies)
             ) : (
               <div className="empty-state">
-                <Search size={38} />
-                <h3>No movies found</h3>
-                <p>Try another title or explore our movie collection.</p>
+                <Heart size={38} />
+                <h3>
+                  {favoritesMode ? "No favorites yet" : "No movies found"}
+                </h3>
+                <p>
+                  {favoritesMode
+                    ? "Save movies with the heart button and they’ll be waiting here."
+                    : "Try another title or explore our movie collection."}
+                </p>
               </div>
             )
           ) : (
@@ -278,28 +309,13 @@ export default function App() {
                   </h2>
                 </div>
 
-                {favorites.length > 0 ? (
-                  <div className="movie-grid">
-                    {favorites.map((movie) => (
-                      <div className="favorite-wrapper" key={movie.id}>
-                        <MovieCard
-                          movie={movie}
-                          onClick={() => openMovie(movie)}
-                        />
-                        <button
-                          className="remove-favorite"
-                          onClick={() => toggleFavorite(movie)}
-                        >
-                          Remove from favorites
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="muted">
-                    Your favorite movies will appear here.
-                  </p>
-                )}
+                {favorites.length > 0
+                  ? renderMovies(favorites)
+                  : (
+                    <p className="muted">
+                      Save movies with the heart button and they’ll appear here.
+                    </p>
+                  )}
               </section>
             </>
           )}
@@ -308,8 +324,11 @@ export default function App() {
 
       {selectedMovie && (
         <MovieDetails
+          key={selectedMovie.id}
           movie={selectedMovie}
           onClose={() => setSelectedMovie(null)}
+          isFavorite={favorites.some((item) => item.id === selectedMovie.id)}
+          onFavorite={() => toggleFavorite(selectedMovie)}
         />
       )}
     </div>

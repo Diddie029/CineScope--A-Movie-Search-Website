@@ -1,7 +1,24 @@
 
-import { X, Star, Calendar, Clock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X, Star, Calendar, Clock, Heart, ArrowLeft } from "lucide-react";
 
-export default function MovieDetails({ movie, onClose }) {
+export default function MovieDetails({
+  movie,
+  onClose,
+  isFavorite = false,
+  onFavorite
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") onClose();
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   if (!movie) return null;
 
   const trailer = movie.videos?.results?.find(
@@ -19,9 +36,16 @@ export default function MovieDetails({ movie, onClose }) {
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="details-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="movie-details-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="close-button" onClick={onClose}>
+        <button
+          className="close-button"
+          onClick={onClose}
+          aria-label="Close movie details"
+        >
           <X size={22} />
         </button>
 
@@ -36,13 +60,25 @@ export default function MovieDetails({ movie, onClose }) {
 
         <div className="details-content">
           <div className="details-heading">
-            <img
-              src={movie.poster_url}
-              alt={movie.title}
-            />
+            {movie.poster_url && !imageFailed ? (
+              <img
+                src={movie.poster_url}
+                alt={`${movie.title} poster`}
+                onError={() => setImageFailed(true)}
+              />
+            ) : (
+              <div className="details-poster-placeholder">
+                Poster unavailable
+              </div>
+            )}
 
             <div>
-              <h2>{movie.title}</h2>
+              <h2 id="movie-details-title">{movie.title}</h2>
+              {movie.release_date && (
+                <p className="details-year">
+                  {movie.release_date.slice(0, 4)}
+                </p>
+              )}
 
               <p>
                 <Calendar size={15} />
@@ -60,6 +96,21 @@ export default function MovieDetails({ movie, onClose }) {
                   {movie.runtime} minutes
                 </p>
               )}
+
+              {onFavorite && (
+                <button
+                  className={`details-favorite${isFavorite ? " is-favorite" : ""}`}
+                  type="button"
+                  aria-pressed={isFavorite}
+                  onClick={onFavorite}
+                >
+                  <Heart
+                    size={17}
+                    fill={isFavorite ? "currentColor" : "none"}
+                  />
+                  {isFavorite ? "Saved to favorites" : "Add to favorites"}
+                </button>
+              )}
             </div>
           </div>
 
@@ -74,6 +125,17 @@ export default function MovieDetails({ movie, onClose }) {
               <span key={genre.id}>{genre.name}</span>
             ))}
           </div>
+
+          {movie.production_companies?.length > 0 && (
+            <>
+              <h3>Production</h3>
+              <div className="production-list">
+                {movie.production_companies.map((company) => (
+                  <span key={company.id}>{company.name}</span>
+                ))}
+              </div>
+            </>
+          )}
 
           {movie.credits?.cast?.length > 0 && (
             <>
@@ -98,6 +160,11 @@ export default function MovieDetails({ movie, onClose }) {
               Watch Trailer
             </a>
           )}
+
+          <button className="details-back-button" onClick={onClose}>
+            <ArrowLeft size={16} />
+            Back to discovery
+          </button>
         </div>
       </div>
     </div>
